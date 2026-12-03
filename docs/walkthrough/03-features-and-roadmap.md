@@ -76,12 +76,14 @@ This document outlines the operational capabilities available in the current rel
 * **Path-Indexed Scope Trees (`ScopeNode`)**: Organizational hierarchies (Hospital $\to$ Clinic $\to$ Ward) modeled as path-indexed trees (`/root/parent/child/`) for immediate $O(1)$ ancestor and descendant authorization.
 * **Role Inheritance**: Roles assigned to `Group` entities are dynamically inherited by all members.
 * **`EffectiveAccessResolver`**: Single-pass resolution engine compiling direct roles, inherited group roles, permissions, and accessible scope boundaries into an immutable `EffectiveAccess` snapshot encoded in JWT claims.
+* **Resource Scoping (`ResourceScopeService`)**: Resource-agnostic scope assignment stored as generic relation tuples (`<resource>#scope@SCOPE_NODE:<id>`) in `iam_relation_tuple`. Bounded actors only see resources assigned to scope nodes inside their boundary; an empty boundary matches nothing (fail-closed). `TupleSpecifications.withinScope` filters any entity, and `ScopedAccessGuard` returns HTTP 404 for out-of-scope single reads.
 
 ### 2.5 Identity Management & REST Endpoints
 * **User Management (`/api/v1/users`)**: User provisioning, lifecycle status updates (`ACTIVE`, `SUSPENDED`, `DEACTIVATED`), dynamic criteria filtering, pagination (`page`, `size`, `sort`), and direct role/group assignments.
 * **Role Management (`/api/v1/roles`)**: CRUD for tenant roles and permissions with safeguards protecting system roles.
 * **Group Management (`/api/v1/groups`)**: CRUD for user groups, external IdP group mapping synchronization, and group-level role assignments.
 * **Scope Management (`/api/v1/scopes`)**: Tree node creation, subtree traversal, and cyclical move prevention.
+* **Resource Scope Assignment (`/api/v1/users/{id}/scopes`)**: `GET`, `POST`, and `DELETE` endpoints assigning or revoking scope nodes for a user, guarded by `iam:user:read` and `iam:user:assign-scope`. Bounded actors see only users inside their scope boundary.
 
 ### 2.6 Token Revocation & Session Management (Phase 3 Accelerated)
 * **Real-time Token Revocation (`TokenRevocationPort`)**: Immediate token invalidation via JWT ID (`jti`) denylisting checked at `JwtAuthenticationFilter`. Supports Redis cluster stores (`RedisTokenRevocationStore`) and zero-dependency in-memory stores (`InMemoryTokenRevocationStore`).
@@ -177,6 +179,7 @@ This document outlines the operational capabilities available in the current rel
 - [x] **Declarative Security**: `@RequirePermission` and `@iam` SpEL evaluator.
 - [x] **Authentication SPI**: Local BCrypt, OIDC federated linking, and M2M API Keys.
 - [x] **Hierarchical Scope Trees**: Path-indexed `ScopeNode` with $O(1)$ subtree checks.
+- [x] **Resource Scoping & ReBAC-Ready Tuples**: Generic `iam_relation_tuple` store, `AuthorizationModel` SPI, `ScopeBoundary` fail-closed filtering, scope-aware user reads, and `/api/v1/users/{id}/scopes` endpoints.
 - [x] **User Pagination & Dynamic Filtering**: Spring Data JPA criteria queries on `/api/v1/users`.
 - [x] **Isolated Migrations**: Self-contained `iam_*` changelogs via Liquibase.
 - [x] **Interactive Playground**: Multi-tenant clinical demo (`samples/ed-iam-playground`) with Docker containerization.

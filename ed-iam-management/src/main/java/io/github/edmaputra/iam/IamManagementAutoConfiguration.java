@@ -46,6 +46,7 @@ import io.github.edmaputra.iam.application.service.GroupManagementService;
 import io.github.edmaputra.iam.application.service.GroupRoleAssignmentService;
 import io.github.edmaputra.iam.application.service.PermissionManagementService;
 import io.github.edmaputra.iam.application.service.RoleManagementService;
+import io.github.edmaputra.iam.application.service.ScopedAccessGuard;
 import io.github.edmaputra.iam.application.service.SessionManagementService;
 import io.github.edmaputra.iam.application.service.UserAccountService;
 import io.github.edmaputra.iam.application.service.UserCredentialService;
@@ -219,14 +220,16 @@ public class IamManagementAutoConfiguration {
 			UserSessionRevocationService sessionRevocationService,
 			ObjectProvider<UserMfaRepository> userMfaRepositoryProvider,
 			ObjectProvider<CurrentActorProvider> currentActorProvider,
-			ObjectProvider<EventPublisherPort> eventPublisherProvider) {
+			ObjectProvider<EventPublisherPort> eventPublisherProvider,
+			ObjectProvider<ScopedAccessGuard> scopedAccessGuardProvider) {
 		return new UserAccountService(
 				userRepository,
 				credentialService,
 				sessionRevocationService,
 				userMfaRepositoryProvider.getIfAvailable(),
 				currentActorProvider.getIfAvailable(),
-				eventPublisherProvider.getIfAvailable());
+				eventPublisherProvider.getIfAvailable(),
+				scopedAccessGuardProvider.getIfAvailable());
 	}
 
 	@Bean

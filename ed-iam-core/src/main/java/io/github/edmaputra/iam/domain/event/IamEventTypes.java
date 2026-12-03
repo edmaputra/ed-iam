@@ -28,6 +28,8 @@ public final class IamEventTypes {
 	public static final String SCOPE_NODE_UPDATED = "SCOPE_NODE_UPDATED";
 	public static final String SCOPE_NODE_MOVED = "SCOPE_NODE_MOVED";
 	public static final String SCOPE_NODE_DELETED = "SCOPE_NODE_DELETED";
+	public static final String RESOURCE_SCOPE_ASSIGNED = "RESOURCE_SCOPE_ASSIGNED";
+	public static final String RESOURCE_SCOPE_REVOKED = "RESOURCE_SCOPE_REVOKED";
 
 	// Group Events
 	public static final String GROUP_CREATED = "GROUP_CREATED";

@@ -39,6 +39,11 @@
       "include": {
         "file": "db/changelog/iam/2026101801-add-iam-user-mfa-last-verified-step.json"
       }
+    },
+    {
+      "include": {
+        "file": "db/changelog/iam/2026120301-create-iam-relation-tuple.json"
+      }
     }
   ]
 }

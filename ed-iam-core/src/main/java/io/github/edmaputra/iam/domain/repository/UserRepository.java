@@ -7,6 +7,7 @@ import io.github.edmaputra.iam.domain.model.PagedResult;
 import io.github.edmaputra.iam.domain.model.User;
 import io.github.edmaputra.iam.domain.model.UserFilter;
 import io.github.edmaputra.iam.domain.model.UserId;
+import io.github.edmaputra.iam.domain.scoping.ScopeBoundary;
 
 /**
  * Domain repository port for managing {@link User} entities.
@@ -63,4 +64,25 @@ public interface UserRepository {
 	 * @return paginated user records
 	 */
 	PagedResult<User> findAll(UserFilter filter, PageQuery pageQuery);
+
+	/**
+	 * Retrieves a paginated list of users matching the filter and visible inside the scope boundary.
+	 *
+	 * <p>Implementations must filter rows by the boundary. Callers that only need the legacy,
+	 * unfiltered behavior should call {@link #findAll(UserFilter, PageQuery)}. The default
+	 * implementation refuses bounded queries rather than returning rows the boundary hides.</p>
+	 *
+	 * @param filter    filter criteria
+	 * @param pageQuery pagination parameters
+	 * @param boundary  the actor's scope boundary
+	 * @return paginated user records visible inside the boundary
+	 * @throws UnsupportedOperationException when the implementation cannot apply a bounded scope
+	 */
+	default PagedResult<User> findAll(UserFilter filter, PageQuery pageQuery, ScopeBoundary boundary) {
+		if (boundary != null && !boundary.unrestricted()) {
+			throw new UnsupportedOperationException(
+					"Scoped user queries are not supported by this UserRepository implementation.");
+		}
+		return findAll(filter, pageQuery);
+	}
 }
