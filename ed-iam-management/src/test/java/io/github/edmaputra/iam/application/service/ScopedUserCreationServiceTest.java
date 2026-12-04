@@ -173,6 +173,22 @@ class ScopedUserCreationServiceTest {
 		verify(userAccountService, never()).createUser(any());
 	}
 
+	@Test
+	@DisplayName("Should skip the scope requirement when scope enforcement is disabled")
+	void shouldSkipRequirementWhenEnforcementDisabled() {
+		TenantId tenantId = TenantId.generate();
+		User created = user();
+		UserVisibilityPolicy inert = new UserVisibilityPolicy(null, currentActorProvider);
+		ScopedUserCreationService unguarded = new ScopedUserCreationService(
+				userAccountService, null, null, inert, currentActorProvider);
+		when(currentActorProvider.currentActor()).thenReturn(Optional.of(actor(
+				tenantId.value(), UUID.randomUUID(), Set.of(), Set.of())));
+		when(userAccountService.createUser(any())).thenReturn(created);
+
+		assertThat(unguarded.createUser(command())).isSameAs(created);
+		verify(manageResourceScopeUseCase, never()).assignScopes(any(), any());
+	}
+
 	private CreateUserCommand command() {
 		return command(List.of());
 	}

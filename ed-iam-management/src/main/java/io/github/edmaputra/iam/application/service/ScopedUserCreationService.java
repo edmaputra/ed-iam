@@ -75,15 +75,14 @@ public class ScopedUserCreationService {
 		Objects.requireNonNull(command, "CreateUserCommand must not be null.");
 
 		ScopeBoundary boundary = visibilityPolicy.currentBoundary();
-		boolean bounded = boundary != null && !boundary.unrestricted();
+		boolean bounded = boundary != null && !boundary.unrestricted() && visibilityPolicy.isEnforcing();
 
 		List<ScopeNodeId> scopeNodeIds = resolveScopeNodeIds(command.scopeNodeIds(), boundary, bounded);
 		if (!scopeNodeIds.isEmpty() && (manageResourceScopeUseCase == null || scopeNodeRepository == null)) {
 			throw new IllegalStateException(
 					"Resource scope management is not configured; cannot assign scopes on user creation.");
 		}
-		boolean enforceBoundary = bounded && visibilityPolicy.isEnforcing();
-		if (enforceBoundary) {
+		if (bounded) {
 			for (ScopeNodeId scopeNodeId : scopeNodeIds) {
 				if (!boundary.coversScopeNode(scopeNodeId)) {
 					throw new AccessDeniedException(

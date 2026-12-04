@@ -67,7 +67,7 @@ Generic, resource-agnostic scoping built on a ReBAC-ready tuple store:
 * `ScopedAccessGuard` answers single-resource checks and raises `ScopedResourceNotFoundException`, which surfaces as HTTP 404 rather than 403.
 * `ScopeHierarchyService.deleteNode` removes dependent tuples in the same transaction.
 * `UserVisibilityPolicy` centralizes boundary resolution and visibility assertions for user reads, role assignment, and deletion. A bounded actor cannot touch an out-of-scope user.
-* `ScopedUserCreationService` writes a new user's scope tuples in the same transaction as the user row. `POST /api/v1/users` accepts optional `scopeNodeIds`. A bounded actor with more than one scope node must supply them explicitly; a single-node boundary is used as the default; a node outside the boundary is rejected with 403.
+* `ScopedUserCreationService` writes a new user's scope tuples in the same transaction as the user row. `POST /api/v1/users` accepts optional `scopeNodeIds`. A bounded actor with more than one scope node must supply them explicitly; a single-node boundary is used as the default; a node outside the boundary is rejected with 403. The requirement applies only while scope enforcement is active.
 * `UserManagementService.deleteUser` removes every tuple for the deleted user in the same transaction, so no dangling tuples remain.
 
 ### 2.4 Management Endpoints Toggle

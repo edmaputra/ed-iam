@@ -588,7 +588,7 @@ Behavioral notes:
 
 - `UserAccountService` enforces scope only when a `CurrentActor` is present. Trusted internal calls without an actor keep the legacy path.
 - An actor with no assigned scopes has an empty boundary and therefore sees no users. Grant the actor a tenant-wide role or assign scope nodes to make users visible. Permission grants alone do not widen visibility.
-- User creation writes scope tuples in the same transaction as the user row. `ScopedUserCreationService` requires explicit `scopeNodeIds` when a bounded actor owns more than one scope node, defaults to the only node when exactly one exists, and rejects out-of-boundary nodes with 403. Unrestricted and actorless calls create users without tuples.
+- User creation writes scope tuples in the same transaction as the user row. `ScopedUserCreationService` requires explicit `scopeNodeIds` when a bounded actor owns more than one scope node, defaults to the only node when exactly one exists, and rejects out-of-boundary nodes with 403. The requirement applies only while scope enforcement is active; deployments without a `ScopedAccessGuard` keep the legacy unscoped creation path. Unrestricted and actorless calls create users without tuples.
 - `UserRoleAssignmentService.assignRoles` and `UserAccountService.deleteUser` resolve the user through `UserVisibilityPolicy`, so a bounded actor cannot touch an out-of-scope user.
 - `UserManagementService.deleteUser` removes every tuple for the deleted user in the same transaction. No dangling tuples remain.
 - `UserRepository.findAll(filter, page, boundary)` defaults to throwing `UnsupportedOperationException` for bounded boundaries. Custom implementations must override it rather than silently returning unfiltered rows.
