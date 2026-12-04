@@ -14,12 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.edmaputra.iam.adapter.persistence.entity.UserJpaEntity;
 import io.github.edmaputra.iam.adapter.persistence.repository.UserJpaRepository;
 import io.github.edmaputra.iam.adapter.persistence.specification.UserSpecifications;
+import io.github.edmaputra.iam.adapter.persistence.specification.TupleSpecifications;
 import io.github.edmaputra.iam.domain.model.PageQuery;
 import io.github.edmaputra.iam.domain.model.PagedResult;
 import io.github.edmaputra.iam.domain.model.User;
 import io.github.edmaputra.iam.domain.model.UserFilter;
 import io.github.edmaputra.iam.domain.model.UserId;
 import io.github.edmaputra.iam.domain.model.UserStatus;
+import io.github.edmaputra.iam.domain.scoping.ScopeBoundary;
+import io.github.edmaputra.iam.domain.scoping.ScopedResourceTypes;
 import io.github.edmaputra.iam.domain.repository.UserRepository;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -74,6 +77,25 @@ public class UserRepositoryAdapter implements UserRepository {
 		Objects.requireNonNull(pageQuery, "PageQuery must not be null.");
 		Pageable pageable = PageRequest.of(pageQuery.page(), pageQuery.size());
 		Specification<UserJpaEntity> spec = UserSpecifications.withFilter(filter);
+		Page<UserJpaEntity> page = repository.findAll(spec, pageable);
+		List<User> content = page.getContent().stream()
+				.map(this::toDomain)
+				.toList();
+		return new PagedResult<>(
+				content,
+				page.getNumber(),
+				page.getSize(),
+				page.getTotalElements(),
+				page.getTotalPages());
+	}
+
+	@Override
+	public PagedResult<User> findAll(UserFilter filter, PageQuery pageQuery, ScopeBoundary boundary) {
+		Objects.requireNonNull(pageQuery, "PageQuery must not be null.");
+		Objects.requireNonNull(boundary, "ScopeBoundary must not be null.");
+		Pageable pageable = PageRequest.of(pageQuery.page(), pageQuery.size());
+		Specification<UserJpaEntity> spec = UserSpecifications.withFilter(filter)
+				.and(TupleSpecifications.withinScope(boundary, ScopedResourceTypes.USER, "id"));
 		Page<UserJpaEntity> page = repository.findAll(spec, pageable);
 		List<User> content = page.getContent().stream()
 				.map(this::toDomain)

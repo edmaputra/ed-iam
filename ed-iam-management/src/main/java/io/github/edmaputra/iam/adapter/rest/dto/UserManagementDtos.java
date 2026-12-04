@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Size;
 import io.github.edmaputra.iam.domain.model.User;
 import io.github.edmaputra.iam.domain.model.UserRoleAssignment;
 import io.github.edmaputra.iam.domain.model.UserStatus;
+import io.github.edmaputra.iam.domain.scoping.RelationTuple;
 
 /**
  * Request and response DTOs for user administrative management endpoints.
@@ -37,7 +38,9 @@ public final class UserManagementDtos {
 			@NotBlank(message = "Full name must not be blank.")
 			String fullName,
 
-			Boolean platformSuperAdmin) {
+			Boolean platformSuperAdmin,
+
+			List<UUID> scopeNodeIds) {
 
 		public boolean isPlatformSuperAdmin() {
 			return Boolean.TRUE.equals(platformSuperAdmin);
@@ -100,6 +103,28 @@ public final class UserManagementDtos {
 					a.getRoleId().value(),
 					a.getTenantId().value(),
 					a.getScopeNodeId() != null ? a.getScopeNodeId().value() : null);
+		}
+	}
+
+	public record AssignResourceScopesRequest(
+			@NotEmpty(message = "At least one scope node ID is required.")
+			List<UUID> scopeNodeIds) {
+	}
+
+	public record ResourceScopeResponse(
+			UUID id,
+			String resourceType,
+			UUID resourceId,
+			UUID scopeNodeId,
+			Instant createdAt) {
+
+		public static ResourceScopeResponse fromDomain(RelationTuple tuple) {
+			return new ResourceScopeResponse(
+					tuple.getId().value(),
+					tuple.getResource().type().value(),
+					tuple.getResource().id(),
+					tuple.getSubject().id(),
+					tuple.getCreatedAt());
 		}
 	}
 }
