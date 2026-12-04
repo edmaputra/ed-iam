@@ -83,6 +83,13 @@ public class RelationTupleRepositoryAdapter implements RelationTupleRepository {
 
 	@Override
 	@Transactional
+	public void deleteByResource(ResourceRef resource) {
+		Objects.requireNonNull(resource, "ResourceRef must not be null.");
+		repository.deleteByResourceTypeAndResourceId(resource.type().value(), resource.id());
+	}
+
+	@Override
+	@Transactional
 	public void deleteBySubject(TenantId tenantId, SubjectRef subject) {
 		Objects.requireNonNull(tenantId, "TenantId must not be null.");
 		Objects.requireNonNull(subject, "SubjectRef must not be null.");

@@ -55,6 +55,14 @@ public interface RelationTupleRepository {
 	void deleteByResource(TenantId tenantId, ResourceRef resource);
 
 	/**
+	 * Deletes every tuple whose resource side matches, regardless of tenant.
+	 * Intended for resource deletion, where the resource identifier is globally unique.
+	 *
+	 * @param resource the resource reference
+	 */
+	void deleteByResource(ResourceRef resource);
+
+	/**
 	 * Deletes every tuple whose subject side matches.
 	 *
 	 * @param tenantId the tenant ID

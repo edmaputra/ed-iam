@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `UserRepository.findAll(filter, page, boundary)` applies the boundary filter, and `UserAccountService` enforces visibility for bounded actors on `getUsers`, `getUserById`, and `getUserByEmail`. Actorless internal calls keep the legacy unscoped path.
   - Added REST endpoints `GET|POST|DELETE /api/v1/users/{id}/scopes` guarded by `iam:user:read` and `iam:user:assign-scope`.
   - Added unit tests for boundaries, tuples, the authorization model, the persistence adapter, the specifications, the services, and the guard, plus `ResourceScopePersistenceIT` covering Postgres persistence, idempotency, cross-tenant rejection, fail-closed behavior, revocation, and scope-node deletion cleanup.
+  - Scoped user writes: `CreateUserCommand` and `CreateUserRequest` accept optional `scopeNodeIds`. `ScopedUserCreationService` writes the tuples in the same transaction as the user row, rejects out-of-boundary scopes with 403, and requires an explicit scope when a bounded actor owns more than one scope node.
+  - `UserVisibilityPolicy` centralizes boundary resolution and visibility assertions. `UserRoleAssignmentService.assignRoles` and `UserAccountService.deleteUser` now hide out-of-scope users with HTTP 404.
+  - `UserManagementService.deleteUser` removes every tuple for the deleted user inside the same transaction, leaving no dangling scopes.
   - Documented the design and resolved decisions in `docs/design/rebac-authorization.md`.
 - **Auto-Configuration Collision Prevention & Dedicated `ed-iam.*` Configuration**:
   - Introduced dedicated `ed-iam.*` configuration properties across all modules to prevent naming collisions with host application configurations.

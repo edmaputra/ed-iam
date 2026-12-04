@@ -38,7 +38,9 @@ public final class UserManagementDtos {
 			@NotBlank(message = "Full name must not be blank.")
 			String fullName,
 
-			Boolean platformSuperAdmin) {
+			Boolean platformSuperAdmin,
+
+			List<UUID> scopeNodeIds) {
 
 		public boolean isPlatformSuperAdmin() {
 			return Boolean.TRUE.equals(platformSuperAdmin);

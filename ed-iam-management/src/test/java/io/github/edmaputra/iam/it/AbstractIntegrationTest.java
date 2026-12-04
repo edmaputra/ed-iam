@@ -143,6 +143,41 @@ public abstract class AbstractIntegrationTest {
 	}
 
 	/**
+	 * Creates a signed JWT access token for a bounded actor restricted to the given scope nodes.
+	 *
+	 * @param email          the user email
+	 * @param tenantId       the tenant ID
+	 * @param permissions    the permissions granted
+	 * @param scopeNodeIds   accessible scope node UUIDs
+	 * @param scopePaths     accessible materialized path prefixes
+	 * @return access token string
+	 */
+	protected String createBoundedActorToken(
+			String email,
+			java.util.UUID tenantId,
+			java.util.Set<String> permissions,
+			java.util.Set<java.util.UUID> scopeNodeIds,
+			java.util.Set<String> scopePaths) {
+		io.github.edmaputra.iam.domain.tenancy.TenantId tid = tenantId != null
+				? new io.github.edmaputra.iam.domain.tenancy.TenantId(tenantId)
+				: null;
+		io.github.edmaputra.iam.application.model.EffectiveAccess access =
+				new io.github.edmaputra.iam.application.model.EffectiveAccess(
+						io.github.edmaputra.iam.domain.model.UserId.generate(),
+						email,
+						tid,
+						false,
+						false,
+						java.util.Set.of(),
+						java.util.Set.of("USER_ROLE"),
+						permissions,
+						scopeNodeIds,
+						scopePaths
+				);
+		return tokenProvider.createAccessToken(access);
+	}
+
+	/**
 	 * Creates a signed JWT access token for a tenant-wide actor with custom permissions.
 	 * Tenant-wide actors bypass scope filtering and are not platform superadmins.
 	 *

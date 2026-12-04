@@ -36,5 +36,7 @@ public interface RelationTupleJpaRepository
 
 	long deleteByTenantIdAndResourceTypeAndResourceId(UUID tenantId, String resourceType, UUID resourceId);
 
+	long deleteByResourceTypeAndResourceId(String resourceType, UUID resourceId);
+
 	long deleteByTenantIdAndSubjectTypeAndSubjectId(UUID tenantId, String subjectType, UUID subjectId);
 }

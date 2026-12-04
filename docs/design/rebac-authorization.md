@@ -581,12 +581,16 @@ Shipped in 0.15.0:
 | Persistence | `RelationTupleJpaEntity`, `RelationTupleJpaRepository`, `RelationTupleRepositoryAdapter`, `TupleSpecifications` |
 | Migration | `2026120301-create-iam-relation-tuple.json` |
 | User wiring | `UserRepository.findAll(filter, page, boundary)`, `UserAccountService` visibility checks |
-| REST | `GET/POST/DELETE /api/v1/users/{id}/scopes` |
+| User writes | `UserVisibilityPolicy`, `ScopedUserCreationService`, tuple cleanup on user deletion |
+| REST | `GET/POST/DELETE /api/v1/users/{id}/scopes`, optional `scopeNodeIds` on `POST /api/v1/users` |
 
 Behavioral notes:
 
 - `UserAccountService` enforces scope only when a `CurrentActor` is present. Trusted internal calls without an actor keep the legacy path.
 - An actor with no assigned scopes has an empty boundary and therefore sees no users. Grant the actor a tenant-wide role or assign scope nodes to make users visible. Permission grants alone do not widen visibility.
+- User creation writes scope tuples in the same transaction as the user row. `ScopedUserCreationService` requires explicit `scopeNodeIds` when a bounded actor owns more than one scope node, defaults to the only node when exactly one exists, and rejects out-of-boundary nodes with 403. Unrestricted and actorless calls create users without tuples.
+- `UserRoleAssignmentService.assignRoles` and `UserAccountService.deleteUser` resolve the user through `UserVisibilityPolicy`, so a bounded actor cannot touch an out-of-scope user.
+- `UserManagementService.deleteUser` removes every tuple for the deleted user in the same transaction. No dangling tuples remain.
 - `UserRepository.findAll(filter, page, boundary)` defaults to throwing `UnsupportedOperationException` for bounded boundaries. Custom implementations must override it rather than silently returning unfiltered rows.
 - The new REST write endpoints require the `iam:user:assign-scope` permission. Consumers must grant it; the library does not seed permissions.
 - Out-of-scope single-resource reads raise `ScopedResourceNotFoundException`, which `IamExceptionHandler` maps to HTTP 404.
@@ -594,4 +598,4 @@ Behavioral notes:
 Verification:
 
 - Unit tests cover boundaries, tuples, the authorization model, the adapter, the specifications, the service, the guard, and scope-aware user reads.
-- `ResourceScopePersistenceIT` covers Postgres persistence, idempotent assignment, cross-tenant rejection, boundary filtering, fail-closed behavior, revoke-all, revoke-one, scope-node deletion cleanup, and `AuthorizationModel.listObjects`.
+- `ResourceScopePersistenceIT` covers Postgres persistence, idempotent assignment, cross-tenant rejection, boundary filtering, fail-closed behavior, revoke-all, revoke-one, scope-node deletion cleanup, scoped user creation with tuple cleanup on deletion, and `AuthorizationModel.listObjects`.

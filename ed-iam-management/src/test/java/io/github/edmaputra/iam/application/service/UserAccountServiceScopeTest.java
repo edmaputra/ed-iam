@@ -175,6 +175,38 @@ class UserAccountServiceScopeTest {
 				.isInstanceOf(ScopedResourceNotFoundException.class);
 	}
 
+	@Test
+	@DisplayName("Should hide deletion of a user outside the actor boundary")
+	void shouldHideOutOfScopeDeletion() {
+		TenantId tenantId = TenantId.generate();
+		User user = User.create("target@test.org", "hash", "Target", false);
+		CurrentActor actor = actor(tenantId.value(), UUID.randomUUID(), false, false, Set.of(UUID.randomUUID()));
+
+		when(currentActorProvider.currentActor()).thenReturn(Optional.of(actor));
+		when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+		Mockito.doThrow(new ScopedResourceNotFoundException(ScopedResourceTypes.USER, user.getId().value()))
+				.when(scopedAccessGuard).assertReadable(any(), any(ResourceRef.class), any(SubjectRef.class), any());
+
+		assertThatThrownBy(() -> service.deleteUser(user.getId()))
+				.isInstanceOf(ScopedResourceNotFoundException.class);
+		verify(userRepository, never()).delete(any());
+	}
+
+	@Test
+	@DisplayName("Should delete a user inside the actor boundary")
+	void shouldDeleteInScopeUser() {
+		TenantId tenantId = TenantId.generate();
+		User user = User.create("target@test.org", "hash", "Target", false);
+		CurrentActor actor = actor(tenantId.value(), UUID.randomUUID(), false, false, Set.of(UUID.randomUUID()));
+
+		when(currentActorProvider.currentActor()).thenReturn(Optional.of(actor));
+		when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+
+		service.deleteUser(user.getId());
+
+		verify(userRepository).delete(user.getId());
+	}
+
 	private static CurrentActor actor(
 			UUID tenantId,
 			UUID userId,

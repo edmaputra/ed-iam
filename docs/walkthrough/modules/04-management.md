@@ -66,6 +66,9 @@ Generic, resource-agnostic scoping built on a ReBAC-ready tuple store:
 * `TupleSpecifications.withinScope` joins tuples against live `iam_scope_node` materialized paths, so moving a subtree needs no tuple rewrite.
 * `ScopedAccessGuard` answers single-resource checks and raises `ScopedResourceNotFoundException`, which surfaces as HTTP 404 rather than 403.
 * `ScopeHierarchyService.deleteNode` removes dependent tuples in the same transaction.
+* `UserVisibilityPolicy` centralizes boundary resolution and visibility assertions for user reads, role assignment, and deletion. A bounded actor cannot touch an out-of-scope user.
+* `ScopedUserCreationService` writes a new user's scope tuples in the same transaction as the user row. `POST /api/v1/users` accepts optional `scopeNodeIds`. A bounded actor with more than one scope node must supply them explicitly; a single-node boundary is used as the default; a node outside the boundary is rejected with 403.
+* `UserManagementService.deleteUser` removes every tuple for the deleted user in the same transaction, so no dangling tuples remain.
 
 ### 2.4 Management Endpoints Toggle
 Host applications can disable the built-in REST controllers while retaining the underlying service and repository beans by setting:
@@ -104,6 +107,8 @@ iam:
 | `ResourceScopeService` | Application Service | Implements `ManageResourceScopeUseCase`. Validates tenant ownership, writes idempotent `scope` tuples, revokes assignments, and publishes scope events. |
 | `ScopeAuthorizationModel` | Application Service | Built-in `AuthorizationModel`. Evaluates `check` and `listObjects` against the actor's `ScopeBoundary`. |
 | `ScopedAccessGuard` | Application Service | Enforces single-resource visibility and raises `ScopedResourceNotFoundException` for out-of-scope reads. |
+| `UserVisibilityPolicy` | Application Service | Resolves the current actor boundary and hides out-of-scope users from reads, role assignment, and deletion. |
+| `ScopedUserCreationService` | Application Service | Creates a user and writes its scope tuples atomically, validating boundary coverage. |
 
 ### 3.3 Persistence Entities & Adapters (`adapter.persistence`)
 

@@ -278,6 +278,70 @@ class ResourceScopePersistenceIT extends AbstractIntegrationTest {
 				.contains(resourceId);
 	}
 
+	@Test
+	@DisplayName("Should assign scope tuples on bounded user creation and clean them up on delete")
+	void shouldScopeUserOnCreationAndCleanUpOnDelete() {
+		TenantId tenantId = TenantId.generate();
+		ScopeNode wardA = createScope(tenantId, "CREATE-WARD-A");
+		ScopeNode wardB = createScope(tenantId, "CREATE-WARD-B");
+		String token = createBoundedActorToken(
+				"bounded-admin@corp.com",
+				tenantId.value(),
+				Set.of("iam:user:create", "iam:user:read", "iam:user:delete"),
+				Set.of(wardA.getId().value(), wardB.getId().value()),
+				Set.of(wardA.getPath(), wardB.getPath()));
+
+		String email = "bounded-" + UUID.randomUUID() + "@corp.com";
+
+		// A multi-node boundary cannot default to a single scope.
+		webTestClient.post()
+				.uri("/api/v1/users")
+				.header("Authorization", "Bearer " + token)
+				.header("X-Tenant-ID", tenantId.value().toString())
+				.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{"email": "%s", "password": "Password123!", "fullName": "Bounded User"}
+						""".formatted(email))
+				.exchange()
+				.expectStatus().isBadRequest();
+
+		byte[] body = webTestClient.post()
+				.uri("/api/v1/users")
+				.header("Authorization", "Bearer " + token)
+				.header("X-Tenant-ID", tenantId.value().toString())
+				.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+				.bodyValue("""
+						{"email": "%s", "password": "Password123!", "fullName": "Bounded User",
+						 "scopeNodeIds": ["%s"]}
+						""".formatted(email, wardA.getId().value()))
+				.exchange()
+				.expectStatus().isCreated()
+				.expectBody()
+				.returnResult()
+				.getResponseBody();
+		UUID userId = UUID.fromString(com.jayway.jsonpath.JsonPath.read(new String(body), "$.id"));
+
+		assertThat(manageResourceScopeUseCase.getScopes(tenantId, ScopedResourceTypes.USER, userId))
+				.hasSize(1)
+				.allSatisfy(tuple -> assertThat(tuple.getSubject().id()).isEqualTo(wardA.getId().value()));
+
+		webTestClient.get()
+				.uri("/api/v1/users/{id}", userId)
+				.header("Authorization", "Bearer " + token)
+				.header("X-Tenant-ID", tenantId.value().toString())
+				.exchange()
+				.expectStatus().isOk();
+
+		webTestClient.delete()
+				.uri("/api/v1/users/{id}", userId)
+				.header("Authorization", "Bearer " + token)
+				.header("X-Tenant-ID", tenantId.value().toString())
+				.exchange()
+				.expectStatus().isNoContent();
+
+		assertThat(manageResourceScopeUseCase.getScopes(tenantId, ScopedResourceTypes.USER, userId)).isEmpty();
+	}
+
 	private ScopeNode createScope(TenantId tenantId, String code) {
 		return manageScopeUseCase.createScopeNode(
 				CreateScopeNodeCommand.root(tenantId, code, code),

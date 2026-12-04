@@ -26,6 +26,7 @@ public final class UserCommands {
 	 * @param password           raw initial password (optional for SSO users)
 	 * @param fullName           user display name
 	 * @param platformSuperAdmin whether user has global superadmin privileges
+	 * @param scopeNodeIds       optional scope nodes to assign to the new user
 	 * @author edmaputra
 	 * @since 0.0.1
 	 */
@@ -33,7 +34,8 @@ public final class UserCommands {
 			String email,
 			String password,
 			String fullName,
-			boolean platformSuperAdmin) {
+			boolean platformSuperAdmin,
+			List<ScopeNodeId> scopeNodeIds) {
 
 		public CreateUserCommand {
 			Objects.requireNonNull(email, "Email must not be null.");
@@ -44,6 +46,26 @@ public final class UserCommands {
 			if (fullName.isBlank()) {
 				throw new IllegalArgumentException("FullName must not be blank.");
 			}
+			scopeNodeIds = scopeNodeIds == null ? List.of() : List.copyOf(scopeNodeIds);
+			if (scopeNodeIds.stream().anyMatch(Objects::isNull)) {
+				throw new IllegalArgumentException("Scope node IDs must not contain null entries.");
+			}
+		}
+
+		/**
+		 * Creates a command without scope assignments.
+		 *
+		 * @param email              user email address
+		 * @param password           raw initial password
+		 * @param fullName           user display name
+		 * @param platformSuperAdmin whether user has global superadmin privileges
+		 */
+		public CreateUserCommand(
+				String email,
+				String password,
+				String fullName,
+				boolean platformSuperAdmin) {
+			this(email, password, fullName, platformSuperAdmin, List.of());
 		}
 	}
 

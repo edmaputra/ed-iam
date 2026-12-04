@@ -124,7 +124,10 @@ public class UserController {
 				request.email(),
 				request.password(),
 				request.fullName(),
-				request.isPlatformSuperAdmin());
+				request.isPlatformSuperAdmin(),
+				request.scopeNodeIds() != null
+						? request.scopeNodeIds().stream().map(ScopeNodeId::new).toList()
+						: List.of());
 
 		User created = manageUserUseCase.createUser(command);
 		return ResponseEntity.created(URI.create("/api/v1/users/" + created.getId().value()))
