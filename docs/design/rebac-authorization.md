@@ -586,6 +586,7 @@ Shipped in 0.15.0:
 Behavioral notes:
 
 - `UserAccountService` enforces scope only when a `CurrentActor` is present. Trusted internal calls without an actor keep the legacy path.
+- An actor with no assigned scopes has an empty boundary and therefore sees no users. Grant the actor a tenant-wide role or assign scope nodes to make users visible. Permission grants alone do not widen visibility.
 - `UserRepository.findAll(filter, page, boundary)` defaults to throwing `UnsupportedOperationException` for bounded boundaries. Custom implementations must override it rather than silently returning unfiltered rows.
 - The new REST write endpoints require the `iam:user:assign-scope` permission. Consumers must grant it; the library does not seed permissions.
 - Out-of-scope single-resource reads raise `ScopedResourceNotFoundException`, which `IamExceptionHandler` maps to HTTP 404.

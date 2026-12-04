@@ -141,4 +141,34 @@ public abstract class AbstractIntegrationTest {
 				);
 		return tokenProvider.createAccessToken(access);
 	}
+
+	/**
+	 * Creates a signed JWT access token for a tenant-wide actor with custom permissions.
+	 * Tenant-wide actors bypass scope filtering and are not platform superadmins.
+	 *
+	 * @param email       the user email
+	 * @param tenantId    the tenant ID (may be null)
+	 * @param permissions the permissions granted
+	 * @return access token string
+	 */
+	protected String createTenantWideActorToken(
+			String email, java.util.UUID tenantId, java.util.Set<String> permissions) {
+		io.github.edmaputra.iam.domain.tenancy.TenantId tid = tenantId != null
+				? new io.github.edmaputra.iam.domain.tenancy.TenantId(tenantId)
+				: null;
+		io.github.edmaputra.iam.application.model.EffectiveAccess access =
+				new io.github.edmaputra.iam.application.model.EffectiveAccess(
+						io.github.edmaputra.iam.domain.model.UserId.generate(),
+						email,
+						tid,
+						false,
+						true,
+						java.util.Set.of(),
+						java.util.Set.of("TENANT_ADMIN"),
+						permissions,
+						java.util.Set.of(),
+						java.util.Set.of()
+				);
+		return tokenProvider.createAccessToken(access);
+	}
 }
