@@ -29,12 +29,13 @@ For onboarding, concepts, and per-module class architecture deep dives, see the 
 ## Features
 
 - **Multi-Tenant RBAC &amp; Scoping**: Roles, fine-grained permissions, user groups with role inheritance, and path-indexed hierarchical organizational scope trees (`ScopeNode`).
+- **Resource Scoping &amp; ReBAC-Ready Tuples**: Assign any resource to one or more scope nodes through a generic relation-tuple store (`iam_relation_tuple`) with a pluggable `AuthorizationModel` SPI. Bounded actors see only in-scope rows; empty boundaries fail closed.
 - **Declarative Endpoint Security**:
   - `@RequirePermission` annotation with `Logical.AND` and `Logical.OR` composition for Spring MVC controllers.
   - `@iam` Spring Security / SpEL evaluation bridge (`@iam.hasPermission(...)`, `@iam.canAccessScope(...)`).
 - **Turnkey IAM Endpoints**:
   - **Authentication** (`/api/v1/auth`): Login, token refresh, and post-login tenant context switching (`/api/v1/auth/switch-tenant`).
-  - **Identity & Access Management** (`/api/v1/`): Users with pagination & dynamic filtering (`/api/v1/users`), roles (`/api/v1/roles`), groups (`/api/v1/groups`), and scope trees (`/api/v1/scopes`).
+  - **Identity & Access Management** (`/api/v1/`): Users with pagination & dynamic filtering (`/api/v1/users`), roles (`/api/v1/roles`), groups (`/api/v1/groups`), scope trees (`/api/v1/scopes`), and per-resource scope assignment (`/api/v1/users/{id}/scopes`).
 - **Pluggable Authentication SPI**: Extensible provider router supporting:
   - Local database credentials with BCrypt password hashing.
   - OpenID Connect (OIDC) / OAuth2 federated identities with auto-provisioning.

@@ -22,6 +22,7 @@ import io.github.edmaputra.iam.domain.model.UserId;
 import io.github.edmaputra.iam.domain.model.UserSession;
 import io.github.edmaputra.iam.domain.repository.UserMfaRepository;
 import io.github.edmaputra.iam.domain.repository.UserRepository;
+import io.github.edmaputra.iam.domain.scoping.ScopeBoundary;
 import io.github.edmaputra.iam.domain.security.CurrentActorProvider;
 
 /**
@@ -39,6 +40,7 @@ public class UserAccountService {
 	private final UserMfaRepository userMfaRepository;
 	private final CurrentActorProvider currentActorProvider;
 	private final EventPublisherPort eventPublisher;
+	private final UserVisibilityPolicy visibilityPolicy;
 
 	/**
 	 * Canonical constructor delegating credentials and session revocation to focused collaborator services.
@@ -50,6 +52,29 @@ public class UserAccountService {
 			UserMfaRepository userMfaRepository,
 			CurrentActorProvider currentActorProvider,
 			EventPublisherPort eventPublisher) {
+		this(userRepository, credentialService, sessionRevocationService, userMfaRepository,
+				currentActorProvider, eventPublisher, null);
+	}
+
+	/**
+	 * Canonical constructor with a scope guard enforcing row-level visibility for bounded actors.
+	 *
+	 * @param userRepository          the user repository
+	 * @param credentialService       the credential service
+	 * @param sessionRevocationService the session revocation service
+	 * @param userMfaRepository       the MFA repository
+	 * @param currentActorProvider    provider for the current actor
+	 * @param eventPublisher          the domain event publisher port
+	 * @param scopedAccessGuard       the scope guard, or null to disable row-level filtering
+	 */
+	public UserAccountService(
+			UserRepository userRepository,
+			UserCredentialService credentialService,
+			UserSessionRevocationService sessionRevocationService,
+			UserMfaRepository userMfaRepository,
+			CurrentActorProvider currentActorProvider,
+			EventPublisherPort eventPublisher,
+			ScopedAccessGuard scopedAccessGuard) {
 		this.userRepository = Objects.requireNonNull(userRepository, "UserRepository must not be null.");
 		this.credentialService = Objects.requireNonNull(credentialService, "UserCredentialService must not be null.");
 		this.sessionRevocationService = sessionRevocationService != null
@@ -58,6 +83,7 @@ public class UserAccountService {
 		this.userMfaRepository = userMfaRepository;
 		this.currentActorProvider = currentActorProvider;
 		this.eventPublisher = eventPublisher;
+		this.visibilityPolicy = new UserVisibilityPolicy(scopedAccessGuard, currentActorProvider);
 	}
 
 	/**
@@ -121,15 +147,19 @@ public class UserAccountService {
 	@Transactional(readOnly = true)
 	public User getUserById(UserId id) {
 		Objects.requireNonNull(id, "UserId must not be null.");
-		return userRepository.findById(id)
+		User user = userRepository.findById(id)
 				.orElseThrow(() -> new UserNotFoundException("User not found: " + id.value()));
+		visibilityPolicy.assertVisible(user);
+		return user;
 	}
 
 	@Transactional(readOnly = true)
 	public User getUserByEmail(String email) {
 		Objects.requireNonNull(email, "Email must not be null.");
-		return userRepository.findByEmail(email)
+		User user = userRepository.findByEmail(email)
 				.orElseThrow(() -> new UserNotFoundException("User not found with email: " + email));
+		visibilityPolicy.assertVisible(user);
+		return user;
 	}
 
 	@Transactional
@@ -195,6 +225,9 @@ public class UserAccountService {
 	public void deleteUser(UserId id) {
 		Objects.requireNonNull(id, "UserId must not be null.");
 		User user = userRepository.findById(id).orElse(null);
+		if (user != null) {
+			visibilityPolicy.assertVisible(user);
+		}
 		revokeUserSessions(id);
 		if (userMfaRepository != null) {
 			userMfaRepository.deleteByUserId(id);
@@ -215,7 +248,11 @@ public class UserAccountService {
 	@Transactional(readOnly = true)
 	public PagedResult<User> getUsers(UserFilter filter, PageQuery pageQuery) {
 		UserFilter resolvedFilter = filter != null ? filter : UserFilter.empty();
-		return userRepository.findAll(resolvedFilter, pageQuery);
+		ScopeBoundary boundary = visibilityPolicy.currentBoundary();
+		if (boundary == null || boundary.unrestricted()) {
+			return userRepository.findAll(resolvedFilter, pageQuery);
+		}
+		return userRepository.findAll(resolvedFilter, pageQuery, boundary);
 	}
 
 	private void revokeUserSessions(UserId userId) {

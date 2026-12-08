@@ -102,6 +102,7 @@ Hierarchical scope nodes store their ancestors as a path string:
 | `ManageRoleUseCase` | Inbound Driving Port | Primary interface for creating, modifying, and listing tenant roles and permissions. |
 | `ManageGroupUseCase` | Inbound Driving Port | Primary interface for managing user groups and group-level role assignments. |
 | `ManageScopeUseCase` | Inbound Driving Port | Primary interface for tree node creation, hierarchy traversal, and subtree moves. |
+| `ManageResourceScopeUseCase` | Inbound Driving Port | Primary interface for assigning and revoking resource scope tuples and listing resources inside a boundary. |
 | `*Command` Records | Inbound Commands | Immutable input records carrying command parameters: `LoginCommand`, `RefreshTokenCommand`, `SwitchTenantCommand`, `CreateScopeNodeCommand`, `MoveScopeNodeCommand`, etc. |
 
 ### 3.5 Outbound Ports / SPIs (`application.port.out`, `domain.repository`)
@@ -117,6 +118,7 @@ Hierarchical scope nodes store their ancestors as a path string:
 | `RoleRepository` | Outbound SPI Port | Repository contract for `Role` persistence operations. |
 | `GroupRepository` | Outbound SPI Port | Repository contract for `Group` persistence operations. |
 | `ScopeNodeRepository` | Outbound SPI Port | Repository contract for `ScopeNode` persistence and path queries. |
+| `RelationTupleRepository` | Outbound SPI Port | Repository contract for generic `<resource>#relation@subject` tuples, including forward/reverse reads and scope-node cleanup. |
 | Association Repositories | Outbound SPI Ports | Repository contracts for relationships: `UserRoleAssignmentRepository`, `GroupRoleAssignmentRepository`, `UserGroupMembershipRepository`, `UserIdentityRepository`. |
 
 ### 3.6 Application Services & Models (`application.service`, `application.model`)

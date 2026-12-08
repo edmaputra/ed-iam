@@ -24,6 +24,7 @@ import io.github.edmaputra.iam.application.port.in.ManageGroupUseCase;
 import io.github.edmaputra.iam.application.port.in.ManagePasswordPolicyUseCase;
 import io.github.edmaputra.iam.application.port.in.ManagePermissionUseCase;
 import io.github.edmaputra.iam.application.port.in.ManageRedirectUriUseCase;
+import io.github.edmaputra.iam.application.port.in.ManageResourceScopeUseCase;
 import io.github.edmaputra.iam.application.port.in.ManageRoleUseCase;
 import io.github.edmaputra.iam.application.port.in.ManageUserUseCase;
 import io.github.edmaputra.iam.application.port.out.AllowedRedirectHostResolverPort;
@@ -46,6 +47,9 @@ import io.github.edmaputra.iam.application.service.GroupManagementService;
 import io.github.edmaputra.iam.application.service.GroupRoleAssignmentService;
 import io.github.edmaputra.iam.application.service.PermissionManagementService;
 import io.github.edmaputra.iam.application.service.RoleManagementService;
+import io.github.edmaputra.iam.application.service.ScopedAccessGuard;
+import io.github.edmaputra.iam.application.service.ScopedUserCreationService;
+import io.github.edmaputra.iam.application.service.UserVisibilityPolicy;
 import io.github.edmaputra.iam.application.service.SessionManagementService;
 import io.github.edmaputra.iam.application.service.UserAccountService;
 import io.github.edmaputra.iam.application.service.UserCredentialService;
@@ -57,7 +61,9 @@ import io.github.edmaputra.iam.application.service.UserSessionRevocationService;
 import io.github.edmaputra.iam.domain.repository.GroupRepository;
 import io.github.edmaputra.iam.domain.repository.GroupRoleAssignmentRepository;
 import io.github.edmaputra.iam.domain.repository.PermissionRepository;
+import io.github.edmaputra.iam.domain.repository.RelationTupleRepository;
 import io.github.edmaputra.iam.domain.repository.RoleRepository;
+import io.github.edmaputra.iam.domain.repository.ScopeNodeRepository;
 import io.github.edmaputra.iam.domain.repository.UserGroupMembershipRepository;
 import io.github.edmaputra.iam.domain.repository.UserMfaRepository;
 import io.github.edmaputra.iam.domain.repository.UserRepository;
@@ -211,6 +217,49 @@ public class IamManagementAutoConfiguration {
 				tokenRevocationPortProvider.getIfAvailable());
 	}
 
+	/**
+	 * Registers the {@link UserVisibilityPolicy} bean used by user-facing services.
+	 *
+	 * @param scopedAccessGuardProvider provider for the scope guard
+	 * @param currentActorProvider      provider for the current actor
+	 * @return user visibility policy
+	 */
+	@Bean
+	@ConditionalOnMissingBean
+	public UserVisibilityPolicy userVisibilityPolicy(
+			ObjectProvider<ScopedAccessGuard> scopedAccessGuardProvider,
+			ObjectProvider<CurrentActorProvider> currentActorProvider) {
+		return new UserVisibilityPolicy(
+				scopedAccessGuardProvider.getIfAvailable(),
+				currentActorProvider.getIfAvailable());
+	}
+
+	/**
+	 * Registers the {@link ScopedUserCreationService} bean.
+	 *
+	 * @param userAccountService         the user account service
+	 * @param manageResourceScopeUseCase the resource scope use case
+	 * @param scopeNodeRepository        the scope node repository
+	 * @param userVisibilityPolicy       the user visibility policy
+	 * @param currentActorProvider       provider for the current actor
+	 * @return scoped user creation service
+	 */
+	@Bean
+	@ConditionalOnMissingBean
+	public ScopedUserCreationService scopedUserCreationService(
+			UserAccountService userAccountService,
+			ObjectProvider<ManageResourceScopeUseCase> manageResourceScopeUseCaseProvider,
+			ObjectProvider<ScopeNodeRepository> scopeNodeRepositoryProvider,
+			UserVisibilityPolicy userVisibilityPolicy,
+			ObjectProvider<CurrentActorProvider> currentActorProvider) {
+		return new ScopedUserCreationService(
+				userAccountService,
+				manageResourceScopeUseCaseProvider.getIfAvailable(),
+				scopeNodeRepositoryProvider.getIfAvailable(),
+				userVisibilityPolicy,
+				currentActorProvider.getIfAvailable());
+	}
+
 	@Bean
 	@ConditionalOnMissingBean
 	public UserAccountService userAccountService(
@@ -219,14 +268,16 @@ public class IamManagementAutoConfiguration {
 			UserSessionRevocationService sessionRevocationService,
 			ObjectProvider<UserMfaRepository> userMfaRepositoryProvider,
 			ObjectProvider<CurrentActorProvider> currentActorProvider,
-			ObjectProvider<EventPublisherPort> eventPublisherProvider) {
+			ObjectProvider<EventPublisherPort> eventPublisherProvider,
+			ObjectProvider<ScopedAccessGuard> scopedAccessGuardProvider) {
 		return new UserAccountService(
 				userRepository,
 				credentialService,
 				sessionRevocationService,
 				userMfaRepositoryProvider.getIfAvailable(),
 				currentActorProvider.getIfAvailable(),
-				eventPublisherProvider.getIfAvailable());
+				eventPublisherProvider.getIfAvailable(),
+				scopedAccessGuardProvider.getIfAvailable());
 	}
 
 	@Bean
@@ -236,13 +287,15 @@ public class IamManagementAutoConfiguration {
 			RoleRepository roleRepository,
 			UserRoleAssignmentRepository userRoleAssignmentRepository,
 			ObjectProvider<CurrentActorProvider> currentActorProvider,
-			ObjectProvider<EventPublisherPort> eventPublisherProvider) {
+			ObjectProvider<EventPublisherPort> eventPublisherProvider,
+			UserVisibilityPolicy userVisibilityPolicy) {
 		return new UserRoleAssignmentService(
 				userRepository,
 				roleRepository,
 				userRoleAssignmentRepository,
 				currentActorProvider.getIfAvailable(),
-				eventPublisherProvider.getIfAvailable());
+				eventPublisherProvider.getIfAvailable(),
+				userVisibilityPolicy);
 	}
 
 	@Bean
@@ -264,8 +317,15 @@ public class IamManagementAutoConfiguration {
 	public ManageUserUseCase manageUserUseCase(
 			UserAccountService userAccountService,
 			UserRoleAssignmentService userRoleAssignmentService,
-			UserGroupMembershipService userGroupMembershipService) {
-		return new UserManagementService(userAccountService, userRoleAssignmentService, userGroupMembershipService);
+			UserGroupMembershipService userGroupMembershipService,
+			ObjectProvider<ScopedUserCreationService> scopedUserCreationServiceProvider,
+			ObjectProvider<RelationTupleRepository> relationTupleRepositoryProvider) {
+		return new UserManagementService(
+				userAccountService,
+				userRoleAssignmentService,
+				userGroupMembershipService,
+				scopedUserCreationServiceProvider.getIfAvailable(),
+				relationTupleRepositoryProvider.getIfAvailable());
 	}
 
 	/**

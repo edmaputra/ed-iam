@@ -20,6 +20,7 @@ import io.github.edmaputra.iam.domain.exception.GroupNotFoundException;
 import io.github.edmaputra.iam.domain.exception.PermissionNotFoundException;
 import io.github.edmaputra.iam.domain.exception.RoleNotFoundException;
 import io.github.edmaputra.iam.domain.exception.ScopeNodeNotFoundException;
+import io.github.edmaputra.iam.domain.exception.ScopedResourceNotFoundException;
 import io.github.edmaputra.iam.domain.exception.UserNotFoundException;
 
 /**
@@ -93,6 +94,7 @@ public class IamExceptionHandler {
 			RoleNotFoundException.class,
 			PermissionNotFoundException.class,
 			ScopeNodeNotFoundException.class,
+			ScopedResourceNotFoundException.class,
 			GroupNotFoundException.class
 	})
 	public ProblemDetail handleNotFound(RuntimeException ex, HttpServletRequest request) {
