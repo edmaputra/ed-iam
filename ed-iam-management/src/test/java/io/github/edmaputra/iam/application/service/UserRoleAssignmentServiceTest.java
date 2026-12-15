@@ -16,6 +16,7 @@ import io.github.edmaputra.iam.domain.event.IamEvent;
 import io.github.edmaputra.iam.domain.event.IamEventTypes;
 import io.github.edmaputra.iam.domain.exception.AccessDeniedException;
 import io.github.edmaputra.iam.domain.exception.RoleNotFoundException;
+import io.github.edmaputra.iam.domain.exception.ScopedResourceNotFoundException;
 import io.github.edmaputra.iam.domain.exception.UserNotFoundException;
 import io.github.edmaputra.iam.domain.model.Role;
 import io.github.edmaputra.iam.domain.model.RoleId;
@@ -27,6 +28,9 @@ import io.github.edmaputra.iam.domain.model.UserRoleAssignmentId;
 import io.github.edmaputra.iam.domain.repository.RoleRepository;
 import io.github.edmaputra.iam.domain.repository.UserRepository;
 import io.github.edmaputra.iam.domain.repository.UserRoleAssignmentRepository;
+import io.github.edmaputra.iam.domain.scoping.ResourceRef;
+import io.github.edmaputra.iam.domain.scoping.ScopedResourceTypes;
+import io.github.edmaputra.iam.domain.scoping.SubjectRef;
 import io.github.edmaputra.iam.domain.security.CurrentActor;
 import io.github.edmaputra.iam.domain.security.CurrentActorProvider;
 import io.github.edmaputra.iam.domain.tenancy.TenantId;
@@ -34,7 +38,9 @@ import io.github.edmaputra.iam.domain.tenancy.TenantId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -189,5 +195,86 @@ class UserRoleAssignmentServiceTest {
 
 		List<UserRoleAssignment> actual = service.getRoleAssignments(userId);
 		assertThat(actual).isEqualTo(assignments);
+	}
+
+	@Test
+	@DisplayName("Should hide role assignment for a user outside the actor boundary")
+	void shouldHideOutOfScopeUser() {
+		TenantId tenantId = TenantId.generate();
+		User user = User.create("scoped@test.org", "hash", "Scoped", false);
+		Role role = Role.createCustom(tenantId, "NURSE", "Nurse", "Nurse", Set.of());
+		ScopedAccessGuard guard = mock(ScopedAccessGuard.class);
+
+		when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+		when(currentActorProvider.currentActor()).thenReturn(Optional.of(actor(tenantId.value())));
+		doThrow(new ScopedResourceNotFoundException(ScopedResourceTypes.USER, user.getId().value()))
+				.when(guard).assertReadable(any(), any(ResourceRef.class), any(SubjectRef.class), any());
+
+		UserRoleAssignmentService scopedService = new UserRoleAssignmentService(
+				userRepository,
+				roleRepository,
+				userRoleAssignmentRepository,
+				currentActorProvider,
+				eventPublisher,
+				new UserVisibilityPolicy(guard, currentActorProvider));
+
+		assertThatThrownBy(() -> scopedService.assignRole(
+				new AssignUserRoleCommand(user.getId(), role.getId(), tenantId, null)))
+				.isInstanceOf(ScopedResourceNotFoundException.class);
+		verify(userRoleAssignmentRepository, never()).save(any());
+	}
+
+	private static CurrentActor actor(UUID tenantId) {
+		return new CurrentActor() {
+			@Override
+			public UUID userId() {
+				return UUID.randomUUID();
+			}
+
+			@Override
+			public String email() {
+				return "actor@test.org";
+			}
+
+			@Override
+			public UUID tenantId() {
+				return tenantId;
+			}
+
+			@Override
+			public boolean isPlatformSuperAdmin() {
+				return false;
+			}
+
+			@Override
+			public boolean isTenantWide() {
+				return false;
+			}
+
+			@Override
+			public Set<String> groups() {
+				return Set.of();
+			}
+
+			@Override
+			public Set<String> roles() {
+				return Set.of();
+			}
+
+			@Override
+			public Set<String> permissions() {
+				return Set.of();
+			}
+
+			@Override
+			public Set<UUID> accessibleScopeNodeIds() {
+				return Set.of(UUID.randomUUID());
+			}
+
+			@Override
+			public Set<String> accessibleScopePaths() {
+				return Set.of();
+			}
+		};
 	}
 }

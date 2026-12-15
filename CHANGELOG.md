@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **ReBAC-Ready Resource Scoping & Relation Tuples**:
+  - Added pure domain primitives in `ed-iam-core` (`domain.scoping`): `ResourceType`, `ScopedResourceTypes`, `ResourceRef`, `SubjectRef`, `Relation`, `RelationTuple`, `RelationTupleId`, `ScopeBoundary`, `CheckRequest`, `ListObjectsRequest`, and the pluggable `AuthorizationModel` SPI.
+  - Added outbound port `RelationTupleRepository` and inbound port `ManageResourceScopeUseCase` with `ResourceScopeCommands` (`AssignResourceScopesCommand`, `RevokeResourceScopeCommand`, `RevokeAllResourceScopesCommand`).
+  - Added domain events `RESOURCE_SCOPE_ASSIGNED` and `RESOURCE_SCOPE_REVOKED` to `IamEventTypes`.
+  - Added `ScopeAuthorizationModel` and `ScopedAccessGuard` enforcing fail-closed scope checks; out-of-scope single reads raise `ScopedResourceNotFoundException`, mapped to HTTP 404 by `IamExceptionHandler`.
+  - Added `ResourceScopeService` performing tenant validation, idempotent assignment, revocation, and audit event publication.
+  - Added JPA persistence for the generic `iam_relation_tuple` table with a unique constraint, forward/reverse/scope indexes, and Liquibase changelog `2026120301-create-iam-relation-tuple.json`. `RelationTupleRepositoryAdapter` normalizes an absent subject relation to an empty string for portable uniqueness.
+  - Added `TupleSpecifications.withinScope` filtering any entity by an `EXISTS` subquery joined against live `iam_scope_node` materialized paths, so subtree moves need no tuple rewrites.
+  - `ScopeHierarchyService.deleteNode` now removes dependent relation tuples inside the same transaction.
+  - `UserRepository.findAll(filter, page, boundary)` applies the boundary filter, and `UserAccountService` enforces visibility for bounded actors on `getUsers`, `getUserById`, and `getUserByEmail`. Actorless internal calls keep the legacy unscoped path.
+  - Added REST endpoints `GET|POST|DELETE /api/v1/users/{id}/scopes` guarded by `iam:user:read` and `iam:user:assign-scope`.
+  - Added unit tests for boundaries, tuples, the authorization model, the persistence adapter, the specifications, the services, and the guard, plus `ResourceScopePersistenceIT` covering Postgres persistence, idempotency, cross-tenant rejection, fail-closed behavior, revocation, and scope-node deletion cleanup.
+  - Scoped user writes: `CreateUserCommand` and `CreateUserRequest` accept optional `scopeNodeIds`. `ScopedUserCreationService` writes the tuples in the same transaction as the user row, rejects out-of-boundary scopes with 403, and requires an explicit scope when a bounded actor owns more than one scope node.
+  - `UserVisibilityPolicy` centralizes boundary resolution and visibility assertions. `UserRoleAssignmentService.assignRoles` and `UserAccountService.deleteUser` now hide out-of-scope users with HTTP 404.
+  - `UserManagementService.deleteUser` removes every tuple for the deleted user inside the same transaction, leaving no dangling scopes.
+  - Documented the design and resolved decisions in `docs/design/rebac-authorization.md`.
 - **Auto-Configuration Collision Prevention & Dedicated `ed-iam.*` Configuration**:
   - Introduced dedicated `ed-iam.*` configuration properties across all modules to prevent naming collisions with host application configurations.
   - Added `IamSecurityFilterProperties` (`ed-iam.security.filter`) allowing host applications to customize `JwtAuthenticationFilter` lifecycle and delegation:

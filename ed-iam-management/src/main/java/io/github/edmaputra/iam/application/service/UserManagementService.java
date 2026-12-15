@@ -20,6 +20,9 @@ import io.github.edmaputra.iam.domain.model.User;
 import io.github.edmaputra.iam.domain.model.UserFilter;
 import io.github.edmaputra.iam.domain.model.UserId;
 import io.github.edmaputra.iam.domain.model.UserRoleAssignment;
+import io.github.edmaputra.iam.domain.repository.RelationTupleRepository;
+import io.github.edmaputra.iam.domain.scoping.ResourceRef;
+import io.github.edmaputra.iam.domain.scoping.ScopedResourceTypes;
 
 /**
  * Composite application service facade implementing {@link ManageUserUseCase}.
@@ -34,6 +37,8 @@ public class UserManagementService implements ManageUserUseCase {
 	private final UserAccountService userAccountService;
 	private final UserRoleAssignmentService userRoleAssignmentService;
 	private final UserGroupMembershipService userGroupMembershipService;
+	private final ScopedUserCreationService scopedUserCreationService;
+	private final RelationTupleRepository relationTupleRepository;
 
 	/**
 	 * Canonical constructor with specialized collaborator services.
@@ -46,15 +51,54 @@ public class UserManagementService implements ManageUserUseCase {
 			UserAccountService userAccountService,
 			UserRoleAssignmentService userRoleAssignmentService,
 			UserGroupMembershipService userGroupMembershipService) {
+		this(userAccountService, userRoleAssignmentService, userGroupMembershipService, null);
+	}
+
+	/**
+	 * Canonical constructor with transactional scope assignment on user creation.
+	 *
+	 * @param userAccountService         the user account lifecycle service
+	 * @param userRoleAssignmentService  the user role assignment service
+	 * @param userGroupMembershipService the user group membership service
+	 * @param scopedUserCreationService  the scoped creation service, or null for the legacy path
+	 */
+	public UserManagementService(
+			UserAccountService userAccountService,
+			UserRoleAssignmentService userRoleAssignmentService,
+			UserGroupMembershipService userGroupMembershipService,
+			ScopedUserCreationService scopedUserCreationService) {
+		this(userAccountService, userRoleAssignmentService, userGroupMembershipService,
+				scopedUserCreationService, null);
+	}
+
+	/**
+	 * Canonical constructor with tuple cleanup on user deletion.
+	 *
+	 * @param userAccountService         the user account lifecycle service
+	 * @param userRoleAssignmentService  the user role assignment service
+	 * @param userGroupMembershipService the user group membership service
+	 * @param scopedUserCreationService  the scoped creation service, or null for the legacy path
+	 * @param relationTupleRepository    the relation tuple repository, or null to skip cleanup
+	 */
+	public UserManagementService(
+			UserAccountService userAccountService,
+			UserRoleAssignmentService userRoleAssignmentService,
+			UserGroupMembershipService userGroupMembershipService,
+			ScopedUserCreationService scopedUserCreationService,
+			RelationTupleRepository relationTupleRepository) {
 		this.userAccountService = Objects.requireNonNull(userAccountService, "UserAccountService must not be null.");
 		this.userRoleAssignmentService = Objects.requireNonNull(userRoleAssignmentService, "UserRoleAssignmentService must not be null.");
 		this.userGroupMembershipService = Objects.requireNonNull(userGroupMembershipService, "UserGroupMembershipService must not be null.");
+		this.scopedUserCreationService = scopedUserCreationService;
+		this.relationTupleRepository = relationTupleRepository;
 	}
 
 	@Override
 	@Transactional
 	public User createUser(CreateUserCommand command) {
-		return userAccountService.createUser(command);
+		return scopedUserCreationService != null
+				? scopedUserCreationService.createUser(command)
+				: userAccountService.createUser(command);
 	}
 
 	@Override
@@ -85,6 +129,9 @@ public class UserManagementService implements ManageUserUseCase {
 	@Transactional
 	public void deleteUser(UserId id) {
 		userAccountService.deleteUser(id);
+		if (relationTupleRepository != null) {
+			relationTupleRepository.deleteByResource(ResourceRef.of(ScopedResourceTypes.USER, id.value()));
+		}
 	}
 
 	@Override

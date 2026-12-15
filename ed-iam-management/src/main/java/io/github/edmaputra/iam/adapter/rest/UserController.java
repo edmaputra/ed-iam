@@ -27,15 +27,21 @@ import io.github.edmaputra.iam.adapter.rest.dto.SessionManagementDtos.UserLockou
 import io.github.edmaputra.iam.adapter.rest.dto.SessionManagementDtos.UserSessionDetailResponse;
 import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.AssignUserRoleRequest;
 import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.AssignUserRolesBatchRequest;
+import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.AssignResourceScopesRequest;
 import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.ChangeUserStatusRequest;
 import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.CreateUserRequest;
+import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.ResourceScopeResponse;
 import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.UpdateUserRequest;
 import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.UserResponse;
 import io.github.edmaputra.iam.adapter.rest.dto.UserManagementDtos.UserRoleAssignmentResponse;
 import io.github.edmaputra.iam.application.port.in.ManageLockoutUseCase;
 import io.github.edmaputra.iam.application.port.in.ManageMfaUseCase;
+import io.github.edmaputra.iam.application.port.in.ManageResourceScopeUseCase;
 import io.github.edmaputra.iam.application.port.in.ManageSessionUseCase;
 import io.github.edmaputra.iam.application.port.in.ManageUserUseCase;
+import io.github.edmaputra.iam.application.port.in.ResourceScopeCommands.AssignResourceScopesCommand;
+import io.github.edmaputra.iam.application.port.in.ResourceScopeCommands.RevokeAllResourceScopesCommand;
+import io.github.edmaputra.iam.application.port.in.ResourceScopeCommands.RevokeResourceScopeCommand;
 import io.github.edmaputra.iam.application.port.in.UserCommands.AssignUserRoleCommand;
 import io.github.edmaputra.iam.application.port.in.UserCommands.AssignUserRolesCommand;
 import io.github.edmaputra.iam.application.port.in.UserCommands.ChangeUserStatusCommand;
@@ -54,8 +60,11 @@ import io.github.edmaputra.iam.domain.model.UserId;
 import io.github.edmaputra.iam.domain.model.UserRoleAssignment;
 import io.github.edmaputra.iam.domain.model.UserSession;
 import io.github.edmaputra.iam.domain.model.UserStatus;
+import io.github.edmaputra.iam.domain.context.OperationContext;
+import io.github.edmaputra.iam.domain.scoping.ScopedResourceTypes;
 import io.github.edmaputra.iam.domain.security.annotation.RequirePermission;
 import io.github.edmaputra.iam.domain.tenancy.TenantId;
+import io.github.edmaputra.iam.domain.tenancy.TenantResolutionHelper;
 
 /**
  * REST controller for managing users, lifecycles, role assignments, group memberships,
@@ -72,6 +81,7 @@ public class UserController {
 	private final ObjectProvider<ManageSessionUseCase> manageSessionUseCaseProvider;
 	private final ObjectProvider<ManageLockoutUseCase> manageLockoutUseCaseProvider;
 	private final ObjectProvider<ManageMfaUseCase> manageMfaUseCaseProvider;
+	private final ObjectProvider<ManageResourceScopeUseCase> manageResourceScopeUseCaseProvider;
 
 	@Autowired
 	public UserController(
@@ -79,21 +89,32 @@ public class UserController {
 			ObjectProvider<ManageSessionUseCase> manageSessionUseCaseProvider,
 			ObjectProvider<ManageLockoutUseCase> manageLockoutUseCaseProvider,
 			ObjectProvider<ManageMfaUseCase> manageMfaUseCaseProvider) {
+		this(manageUserUseCase, manageSessionUseCaseProvider, manageLockoutUseCaseProvider,
+				manageMfaUseCaseProvider, null);
+	}
+
+	public UserController(
+			ManageUserUseCase manageUserUseCase,
+			ObjectProvider<ManageSessionUseCase> manageSessionUseCaseProvider,
+			ObjectProvider<ManageLockoutUseCase> manageLockoutUseCaseProvider,
+			ObjectProvider<ManageMfaUseCase> manageMfaUseCaseProvider,
+			ObjectProvider<ManageResourceScopeUseCase> manageResourceScopeUseCaseProvider) {
 		this.manageUserUseCase = Objects.requireNonNull(manageUserUseCase, "ManageUserUseCase must not be null.");
 		this.manageSessionUseCaseProvider = manageSessionUseCaseProvider;
 		this.manageLockoutUseCaseProvider = manageLockoutUseCaseProvider;
 		this.manageMfaUseCaseProvider = manageMfaUseCaseProvider;
+		this.manageResourceScopeUseCaseProvider = manageResourceScopeUseCaseProvider;
 	}
 
 	public UserController(
 			ManageUserUseCase manageUserUseCase,
 			ObjectProvider<ManageSessionUseCase> manageSessionUseCaseProvider,
 			ObjectProvider<ManageLockoutUseCase> manageLockoutUseCaseProvider) {
-		this(manageUserUseCase, manageSessionUseCaseProvider, manageLockoutUseCaseProvider, null);
+		this(manageUserUseCase, manageSessionUseCaseProvider, manageLockoutUseCaseProvider, null, null);
 	}
 
 	public UserController(ManageUserUseCase manageUserUseCase) {
-		this(manageUserUseCase, null, null, null);
+		this(manageUserUseCase, null, null, null, null);
 	}
 
 	@PostMapping
@@ -103,7 +124,10 @@ public class UserController {
 				request.email(),
 				request.password(),
 				request.fullName(),
-				request.isPlatformSuperAdmin());
+				request.isPlatformSuperAdmin(),
+				request.scopeNodeIds() != null
+						? request.scopeNodeIds().stream().map(ScopeNodeId::new).toList()
+						: List.of());
 
 		User created = manageUserUseCase.createUser(command);
 		return ResponseEntity.created(URI.create("/api/v1/users/" + created.getId().value()))
@@ -327,5 +351,87 @@ public class UserController {
 			mfaUseCase.resetMfa(new UserId(id));
 		}
 		return ResponseEntity.noContent().build();
+	}
+
+	@GetMapping("/{id}/scopes")
+	@RequirePermission("iam:user:read")
+	public ResponseEntity<List<ResourceScopeResponse>> getUserScopes(
+			@PathVariable UUID id,
+			@RequestHeader(value = "X-Tenant-ID", required = false) String headerTenantId) {
+		ManageResourceScopeUseCase scopeUseCase = resourceScopeUseCase();
+		if (scopeUseCase == null) {
+			return ResponseEntity.ok(List.of());
+		}
+		TenantId tenantId = new TenantId(TenantResolutionHelper.resolveTenantId(headerTenantId, null));
+		List<ResourceScopeResponse> responses = scopeUseCase
+				.getScopes(tenantId, ScopedResourceTypes.USER, id)
+				.stream()
+				.map(ResourceScopeResponse::fromDomain)
+				.toList();
+		return ResponseEntity.ok(responses);
+	}
+
+	@PostMapping("/{id}/scopes")
+	@RequirePermission("iam:user:assign-scope")
+	public ResponseEntity<List<ResourceScopeResponse>> assignUserScopes(
+			@PathVariable UUID id,
+			@RequestHeader(value = "X-Tenant-ID", required = false) String headerTenantId,
+			@Valid @RequestBody AssignResourceScopesRequest request) {
+		ManageResourceScopeUseCase scopeUseCase = resourceScopeUseCase();
+		if (scopeUseCase == null) {
+			throw new IllegalStateException("Resource scope management is not configured.");
+		}
+		TenantId tenantId = new TenantId(TenantResolutionHelper.resolveTenantId(headerTenantId, null));
+		List<ScopeNodeId> scopeNodeIds = request.scopeNodeIds().stream()
+				.map(ScopeNodeId::new)
+				.toList();
+
+		List<ResourceScopeResponse> responses = scopeUseCase.assignScopes(
+						new AssignResourceScopesCommand(tenantId, ScopedResourceTypes.USER, id, scopeNodeIds, null),
+						OperationContext.system(tenantId))
+				.stream()
+				.map(ResourceScopeResponse::fromDomain)
+				.toList();
+		return ResponseEntity.ok(responses);
+	}
+
+	@DeleteMapping("/{id}/scopes/{scopeNodeId}")
+	@RequirePermission("iam:user:assign-scope")
+	public ResponseEntity<Void> revokeUserScope(
+			@PathVariable UUID id,
+			@PathVariable UUID scopeNodeId,
+			@RequestHeader(value = "X-Tenant-ID", required = false) String headerTenantId) {
+		ManageResourceScopeUseCase scopeUseCase = resourceScopeUseCase();
+		if (scopeUseCase == null) {
+			throw new IllegalStateException("Resource scope management is not configured.");
+		}
+		TenantId tenantId = new TenantId(TenantResolutionHelper.resolveTenantId(headerTenantId, null));
+		scopeUseCase.revokeScope(
+				new RevokeResourceScopeCommand(
+						tenantId, ScopedResourceTypes.USER, id, new ScopeNodeId(scopeNodeId)),
+				OperationContext.system(tenantId));
+		return ResponseEntity.noContent().build();
+	}
+
+	@DeleteMapping("/{id}/scopes")
+	@RequirePermission("iam:user:assign-scope")
+	public ResponseEntity<Void> revokeAllUserScopes(
+			@PathVariable UUID id,
+			@RequestHeader(value = "X-Tenant-ID", required = false) String headerTenantId) {
+		ManageResourceScopeUseCase scopeUseCase = resourceScopeUseCase();
+		if (scopeUseCase == null) {
+			throw new IllegalStateException("Resource scope management is not configured.");
+		}
+		TenantId tenantId = new TenantId(TenantResolutionHelper.resolveTenantId(headerTenantId, null));
+		scopeUseCase.revokeAllScopes(
+				new RevokeAllResourceScopesCommand(tenantId, ScopedResourceTypes.USER, id),
+				OperationContext.system(tenantId));
+		return ResponseEntity.noContent().build();
+	}
+
+	private ManageResourceScopeUseCase resourceScopeUseCase() {
+		return manageResourceScopeUseCaseProvider != null
+				? manageResourceScopeUseCaseProvider.getIfAvailable()
+				: null;
 	}
 }

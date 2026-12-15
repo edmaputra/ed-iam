@@ -1,0 +1,195 @@
+{
+  "databaseChangeLog": [
+    {
+      "changeSet": {
+        "id": "2026120301-create-iam-relation-tuple",
+        "author": "edmaputra",
+        "changes": [
+          {
+            "createTable": {
+              "tableName": "iam_relation_tuple",
+              "columns": [
+                {
+                  "column": {
+                    "name": "id",
+                    "type": "UUID",
+                    "constraints": {
+                      "primaryKey": true,
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "tenant_id",
+                    "type": "UUID",
+                    "constraints": {
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "resource_type",
+                    "type": "VARCHAR(64)",
+                    "constraints": {
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "resource_id",
+                    "type": "UUID",
+                    "constraints": {
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "relation",
+                    "type": "VARCHAR(64)",
+                    "constraints": {
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "subject_type",
+                    "type": "VARCHAR(64)",
+                    "constraints": {
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "subject_id",
+                    "type": "UUID",
+                    "constraints": {
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "subject_relation",
+                    "type": "VARCHAR(64)"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "created_at",
+                    "type": "TIMESTAMP WITH TIME ZONE",
+                    "constraints": {
+                      "nullable": false
+                    }
+                  }
+                },
+                {
+                  "column": {
+                    "name": "created_by",
+                    "type": "VARCHAR(255)"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "addUniqueConstraint": {
+              "tableName": "iam_relation_tuple",
+              "columnNames": "resource_type, resource_id, relation, subject_type, subject_id, subject_relation",
+              "constraintName": "uk_iam_relation_tuple"
+            }
+          },
+          {
+            "createIndex": {
+              "tableName": "iam_relation_tuple",
+              "indexName": "idx_iam_relation_tuple_forward",
+              "columns": [
+                {
+                  "column": {
+                    "name": "tenant_id"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "resource_type"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "resource_id"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "relation"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "createIndex": {
+              "tableName": "iam_relation_tuple",
+              "indexName": "idx_iam_relation_tuple_reverse",
+              "columns": [
+                {
+                  "column": {
+                    "name": "tenant_id"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "subject_type"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "subject_id"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "relation"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "createIndex": {
+              "tableName": "iam_relation_tuple",
+              "indexName": "idx_iam_relation_tuple_scope",
+              "columns": [
+                {
+                  "column": {
+                    "name": "tenant_id"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "relation"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "subject_type"
+                  }
+                },
+                {
+                  "column": {
+                    "name": "subject_id"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

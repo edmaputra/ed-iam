@@ -22,6 +22,7 @@ import io.github.edmaputra.iam.domain.exception.AccessDeniedException;
 import io.github.edmaputra.iam.domain.exception.ScopeNodeNotFoundException;
 import io.github.edmaputra.iam.domain.model.ScopeNode;
 import io.github.edmaputra.iam.domain.model.ScopeNodeId;
+import io.github.edmaputra.iam.domain.repository.RelationTupleRepository;
 import io.github.edmaputra.iam.domain.repository.ScopeNodeRepository;
 import io.github.edmaputra.iam.domain.security.CurrentActorProvider;
 
@@ -37,20 +38,30 @@ public class ScopeHierarchyService implements ManageScopeUseCase {
 	private final ScopeNodeRepository scopeNodeRepository;
 	private final EventPublisherPort eventPublisher;
 	private final CurrentActorProvider currentActorProvider;
+	private final RelationTupleRepository relationTupleRepository;
+
+	public ScopeHierarchyService(
+			ScopeNodeRepository scopeNodeRepository,
+			EventPublisherPort eventPublisher,
+			CurrentActorProvider currentActorProvider,
+			RelationTupleRepository relationTupleRepository) {
+		this.scopeNodeRepository = Objects.requireNonNull(scopeNodeRepository, "ScopeNodeRepository must not be null.");
+		this.eventPublisher = Objects.requireNonNull(eventPublisher, "EventPublisherPort must not be null.");
+		this.currentActorProvider = currentActorProvider;
+		this.relationTupleRepository = relationTupleRepository;
+	}
 
 	public ScopeHierarchyService(
 			ScopeNodeRepository scopeNodeRepository,
 			EventPublisherPort eventPublisher,
 			CurrentActorProvider currentActorProvider) {
-		this.scopeNodeRepository = Objects.requireNonNull(scopeNodeRepository, "ScopeNodeRepository must not be null.");
-		this.eventPublisher = Objects.requireNonNull(eventPublisher, "EventPublisherPort must not be null.");
-		this.currentActorProvider = currentActorProvider;
+		this(scopeNodeRepository, eventPublisher, currentActorProvider, null);
 	}
 
 	public ScopeHierarchyService(
 			ScopeNodeRepository scopeNodeRepository,
 			EventPublisherPort eventPublisher) {
-		this(scopeNodeRepository, eventPublisher, null);
+		this(scopeNodeRepository, eventPublisher, null, null);
 	}
 
 	@Override
@@ -132,6 +143,10 @@ public class ScopeHierarchyService implements ManageScopeUseCase {
 
 		if (scopeNodeRepository.existsByParentId(command.id())) {
 			throw new IllegalStateException("Cannot delete scope node '" + node.getCode() + "' because it has child nodes.");
+		}
+
+		if (relationTupleRepository != null) {
+			relationTupleRepository.deleteByScopeNode(command.tenantId(), command.id());
 		}
 
 		scopeNodeRepository.delete(command.id());

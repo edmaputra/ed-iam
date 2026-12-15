@@ -18,6 +18,7 @@ import io.github.edmaputra.iam.domain.exception.AccessDeniedException;
 import io.github.edmaputra.iam.domain.exception.RoleNotFoundException;
 import io.github.edmaputra.iam.domain.exception.UserNotFoundException;
 import io.github.edmaputra.iam.domain.model.Role;
+import io.github.edmaputra.iam.domain.model.User;
 import io.github.edmaputra.iam.domain.model.UserId;
 import io.github.edmaputra.iam.domain.model.UserRoleAssignment;
 import io.github.edmaputra.iam.domain.model.UserRoleAssignmentId;
@@ -40,6 +41,7 @@ public class UserRoleAssignmentService {
 	private final UserRoleAssignmentRepository userRoleAssignmentRepository;
 	private final CurrentActorProvider currentActorProvider;
 	private final EventPublisherPort eventPublisher;
+	private final UserVisibilityPolicy visibilityPolicy;
 
 	public UserRoleAssignmentService(
 			UserRepository userRepository,
@@ -47,11 +49,23 @@ public class UserRoleAssignmentService {
 			UserRoleAssignmentRepository userRoleAssignmentRepository,
 			CurrentActorProvider currentActorProvider,
 			EventPublisherPort eventPublisher) {
+		this(userRepository, roleRepository, userRoleAssignmentRepository, currentActorProvider,
+				eventPublisher, new UserVisibilityPolicy(null, currentActorProvider));
+	}
+
+	public UserRoleAssignmentService(
+			UserRepository userRepository,
+			RoleRepository roleRepository,
+			UserRoleAssignmentRepository userRoleAssignmentRepository,
+			CurrentActorProvider currentActorProvider,
+			EventPublisherPort eventPublisher,
+			UserVisibilityPolicy visibilityPolicy) {
 		this.userRepository = Objects.requireNonNull(userRepository, "UserRepository must not be null.");
 		this.roleRepository = Objects.requireNonNull(roleRepository, "RoleRepository must not be null.");
 		this.userRoleAssignmentRepository = Objects.requireNonNull(userRoleAssignmentRepository, "UserRoleAssignmentRepository must not be null.");
 		this.currentActorProvider = currentActorProvider;
 		this.eventPublisher = eventPublisher;
+		this.visibilityPolicy = visibilityPolicy != null ? visibilityPolicy : UserVisibilityPolicy.disabled();
 	}
 
 	public UserRoleAssignmentService(
@@ -79,8 +93,9 @@ public class UserRoleAssignmentService {
 			checkTenantAccess(item.tenantId());
 		}
 
-		userRepository.findById(command.userId())
+		User user = userRepository.findById(command.userId())
 				.orElseThrow(() -> new UserNotFoundException("User not found: " + command.userId().value()));
+		visibilityPolicy.assertVisible(user);
 
 		List<UserRoleAssignment> result = new ArrayList<>();
 		String actorStr = eventPublisher != null ? resolveActor() : null;

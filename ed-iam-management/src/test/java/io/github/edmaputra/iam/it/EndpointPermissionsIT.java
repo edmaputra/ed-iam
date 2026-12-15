@@ -94,7 +94,7 @@ class EndpointPermissionsIT extends AbstractIntegrationTest {
 	@DisplayName("Should allow access when actor has the specific required permission")
 	void shouldAllowRequestWhenActorHasSpecificPermission() {
 		UUID tenantId = UUID.randomUUID();
-		String tokenWithUserCreate = createActorToken(
+		String tokenWithUserCreate = createTenantWideActorToken(
 				"user-admin@corp.com",
 				tenantId,
 				Set.of("iam:user:create", "iam:user:read")
